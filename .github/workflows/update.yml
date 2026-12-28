@@ -1,0 +1,41 @@
+name: Update dashboard
+on:
+  push:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: dashboard
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v7
+      - name: Unpack
+        run: unzip -q "$(ls ng-desk-cloud*.zip | head -n 1)"
+      - name: Load saved history
+        uses: actions/cache@v6
+        with:
+          path: ng-desk/dashboard/data
+          key: ng-data-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ng-data-
+      - name: Fetch new data
+        run: python3 ng-desk/cloud.py
+      - uses: actions/upload-pages-artifact@v5
+        if: github.repository_visibility == 'public'
+        with:
+          path: ng-desk/site
+      - id: deploy
+        if: github.repository_visibility == 'public'
+        uses: actions/deploy-pages@v5
